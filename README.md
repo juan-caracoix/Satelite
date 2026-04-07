@@ -19,7 +19,7 @@ npm install
 
 ```bash
 # Con tu API key:
-N2YO_API_KEY=TU_KEY_AQUI node server.js
+N2YO_API_KEY=DBNGYG-J4FN33-XM9PFG-5PHZ node server.js
 
 # O editá server.js línea 13 directamente:
 # const N2YO_KEY = 'TU_KEY_AQUI';
