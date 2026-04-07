@@ -7,7 +7,6 @@ Dashboard de monitoreo satelital con WebSocket, N2YO API y Open-Notify.
 ## 📦 Instalación
 
 ```bash
-cd satellite-server
 npm install
 ```
 
