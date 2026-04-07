@@ -409,7 +409,10 @@
 // ═══════════════════════════════════════════════════════════
 //  CONFIG
 // ═══════════════════════════════════════════════════════════
-const WS_URL     = 'ws://localhost:8080';
+// Auto-detecta si estás en HTTP o HTTPS y usa el protocolo WebSocket correcto
+const WS_URL = window.location.protocol === 'https:' 
+  ? `wss://${window.location.host}` 
+  : `ws://${window.location.host}`;
 const RECONNECT_MS = 4000;
 const OBSERVER   = { lat: -34.6037, lng: -58.3816 };
 
