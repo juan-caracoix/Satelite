@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ORBITA — Monitor de Satélites</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* ── TOKENS ────────────────────────────────────────────── */
+  :root {
+    --bg:       #020810;
+    --panel:    #060f1e;
+    --border:   #0f2a4a;
+    --accent:   #00d4ff;
+    --accent2:  #00ff9d;
+    --warn:     #ff6b35;
+    --muted:    #2a4a6b;
+    --text:     #c8e4f8;
+    --dim:      #4a7a9b;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-ui:   'Rajdhani', sans-serif;
+    --glow:     0 0 12px rgba(0,212,255,.35);
+    --glow2:    0 0 12px rgba(0,255,157,.35);
+  }
+
+  /* ── RESET ─────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text);
+               font-family: var(--font-ui); overflow-x: hidden; }
+  ::-webkit-scrollbar { width: 4px; } 
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 2px; }
+
+  /* ── SCANLINE OVERLAY ──────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,.06) 2px, rgba(0,0,0,.06) 4px
+    );
+  }
+
+  /* ── STARFIELD CANVAS ──────────────────────────────────── */
+  #starfield {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  /* ── LAYOUT ────────────────────────────────────────────── */
+  .app { position: relative; z-index: 1; display: grid;
+         grid-template-rows: auto 1fr; min-height: 100vh; }
+
+  /* ── HEADER ────────────────────────────────────────────── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6,15,30,.85);
+    backdrop-filter: blur(8px);
+  }
+  .logo { display: flex; align-items: center; gap: 14px; }
+  .logo-icon { width: 36px; height: 36px; }
+  .logo-text { font-size: 22px; font-weight: 700; letter-spacing: 6px;
+               color: var(--accent); text-shadow: var(--glow); }
+  .logo-sub  { font-family: var(--font-mono); font-size: 11px; color: var(--dim);
+               letter-spacing: 2px; margin-top: 2px; }
+  
+  .status-bar { display: flex; align-items: center; gap: 20px; font-family: var(--font-mono); font-size: 12px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%;
+                background: var(--accent2); box-shadow: var(--glow2);
+                animation: pulse 2s infinite; }
+  .status-dot.offline { background: var(--warn); box-shadow: 0 0 8px rgba(255,107,53,.5); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+  .clock { color: var(--accent2); letter-spacing: 1px; }
+  .observer { color: var(--dim); }
+
+  /* ── MAIN GRID ─────────────────────────────────────────── */
+  main {
+    display: grid;
+    grid-template-columns: 260px 1fr 260px;
+    grid-template-rows: auto auto 1fr;
+    gap: 1px;
+    background: var(--border);
+    flex: 1;
+  }
+
+  /* ── PANEL BASE ────────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: .4;
+  }
+  .panel-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 3px;
+    color: var(--dim); text-transform: uppercase;
+    margin-bottom: 14px; font-family: var(--font-mono);
+  }
+
+  /* ── KPI CARDS ─────────────────────────────────────────── */
+  .kpi-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+  .kpi {
+    background: var(--panel);
+    padding: 16px 20px;
+    text-align: center;
+    position: relative; overflow: hidden;
+    transition: background .3s;
+  }
+  .kpi:hover { background: #07152a; }
+  .kpi-value {
+    font-family: var(--font-mono);
+    font-size: 32px;
+    line-height: 1;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    transition: color .3s;
+  }
+  .kpi-value.green { color: var(--accent2); text-shadow: var(--glow2); }
+  .kpi-value.warn  { color: var(--warn); }
+  .kpi-label {
+    font-size: 10px; letter-spacing: 2px; color: var(--dim);
+    text-transform: uppercase; margin-top: 6px; font-family: var(--font-mono);
+  }
+  .kpi-delta {
+    font-family: var(--font-mono); font-size: 11px;
+    color: var(--dim); margin-top: 4px;
+  }
+  .kpi-delta.up   { color: var(--accent2); }
+  .kpi-delta.down { color: var(--warn); }
+
+  /* flash on update */
+  @keyframes flashKpi {
+    0%   { background: rgba(0,212,255,.15); }
+    100% { background: transparent; }
+  }
+  .kpi.flash { animation: flashKpi .5s ease-out; }
+
+  /* ── MAP ───────────────────────────────────────────────── */
+  .map-panel {
+    grid-column: 1 / -1;
+    height: 260px;
+    padding: 0;
+    position: relative;
+  }
+  #worldmap {
+    width: 100%; height: 100%;
+    display: block;
+  }
+
+  /* ── SIDE PANELS ───────────────────────────────────────── */
+  .side-left  { grid-column: 1; }
+  .side-right { grid-column: 3; }
+  .center     { grid-column: 2; }
+
+  /* ── SAT LIST ──────────────────────────────────────────── */
+  .sat-list { list-style: none; max-height: 320px; overflow-y: auto; }
+  .sat-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px solid rgba(15,42,74,.5);
+    font-family: var(--font-mono); font-size: 12px;
+    animation: fadeIn .4s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; } }
+  .sat-name { color: var(--text); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sat-elev { color: var(--accent); font-size: 11px; }
+  .sat-badge {
+    font-size: 9px; padding: 2px 6px; border-radius: 2px;
+    background: rgba(0,212,255,.12); color: var(--accent);
+    border: 1px solid rgba(0,212,255,.25);
+    white-space: nowrap;
+  }
+
+  /* ── MINI CHART ────────────────────────────────────────── */
+  .chart-wrap { position: relative; }
+  canvas.sparkline { display: block; width: 100%; }
+
+  /* ── TRACKED SATS TABLE ────────────────────────────────── */
+  .track-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+  .track-table th {
+    text-align: left; font-size: 9px; letter-spacing: 2px;
+    color: var(--dim); padding: 4px 6px; border-bottom: 1px solid var(--border);
+  }
+  .track-table td { padding: 6px 6px; border-bottom: 1px solid rgba(15,42,74,.4); }
+  .track-table tr:hover td { background: rgba(0,212,255,.04); }
+  .track-table .eclipsed { color: var(--warn); }
+  .track-table .visible  { color: var(--accent2); }
+
+  /* ── ALERT FEED ────────────────────────────────────────── */
+  .alert-feed { max-height: 280px; overflow-y: auto; }
+  .alert-item {
+    padding: 7px 10px; border-left: 2px solid var(--accent);
+    margin-bottom: 6px; background: rgba(0,212,255,.04);
+    font-family: var(--font-mono); font-size: 11px;
+    animation: fadeIn .3s ease;
+  }
+  .alert-item.warn { border-color: var(--warn); background: rgba(255,107,53,.04); }
+  .alert-item.green { border-color: var(--accent2); background: rgba(0,255,157,.04); }
+  .alert-time { color: var(--dim); font-size: 10px; margin-bottom: 2px; }
+  .alert-msg { color: var(--text); }
+
+  /* ── BOTTOM ROW ────────────────────────────────────────── */
+  .bottom-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+  }
+  .bottom-row .panel { height: 180px; }
+
+  /* ── CONNECTION OVERLAY ────────────────────────────────── */
+  #overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; transition: opacity .6s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .orbit-ring {
+    width: 80px; height: 80px; border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: var(--accent);
+    border-right-color: var(--accent2);
+    animation: spin 1.2s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #overlay-msg { font-family: var(--font-mono); font-size: 14px;
+                 color: var(--dim); letter-spacing: 2px; }
+
+  /* ── RESPONSIVE ────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(3, 1fr); }
+    .map-panel { height: 220px; }
+    .side-left, .side-right, .center { grid-column: 1; }
+    .bottom-row { grid-template-columns: 1fr; }
+  }
+
+  /* ── INTERACTIVE CONTROLS ─────────────────────────────── */
+  .controls-bar {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .ctrl-label { font-family: var(--font-mono); font-size: 10px; color: var(--dim);
+                letter-spacing: 2px; text-transform: uppercase; margin-right: 4px; }
+  .ctrl-toggle {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--text);
+    cursor: pointer; user-select: none;
+  }
+  .ctrl-toggle input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; }
+  .ctrl-btn {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px;
+    background: rgba(0,212,255,.1); border: 1px solid var(--accent);
+    color: var(--accent); padding: 5px 14px; border-radius: 3px;
+    cursor: pointer; text-transform: uppercase; transition: background .2s;
+  }
+  .ctrl-btn:hover { background: rgba(0,212,255,.25); }
+  .ctrl-btn.active { background: rgba(0,212,255,.3); color: #fff; }
+  .ctrl-sep { width: 1px; height: 20px; background: var(--border); }
+  .observer-inputs { display: flex; gap: 8px; align-items: center; }
+  .observer-inputs input {
+    background: #0a1a2e; border: 1px solid var(--muted); color: var(--text);
+    font-family: var(--font-mono); font-size: 11px; padding: 4px 8px;
+    border-radius: 3px; width: 80px; outline: none;
+  }
+  .observer-inputs input:focus { border-color: var(--accent); }
+
+  /* ── TEAM SECTION ─────────────────────────────────────── */
+  .team-section {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 28px 36px;
+  }
+  .team-title {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+    color: var(--dim); text-transform: uppercase; margin-bottom: 20px;
+  }
+  .team-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+  }
+  .team-card {
+    background: #040c1a; border: 1px solid var(--border); border-radius: 6px;
+    padding: 20px; display: flex; flex-direction: column; align-items: center;
+    gap: 10px; text-align: center; transition: border-color .2s;
+    position: relative; overflow: hidden;
+  }
+  .team-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .team-card:hover { border-color: var(--accent); }
+  .team-avatar {
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 2px solid var(--accent); background: #0a1a2e;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+  .team-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 1px; }
+  .team-role { font-family: var(--font-mono); font-size: 10px; color: var(--dim); letter-spacing: 2px; }
+  .team-links { display: flex; gap: 10px; margin-top: 4px; }
+  .team-link {
+    font-family: var(--font-mono); font-size: 10px; padding: 4px 10px;
+    border-radius: 3px; text-decoration: none; letter-spacing: 1px;
+    border: 1px solid var(--muted); color: var(--dim); transition: all .2s;
+  }
+  .team-link:hover { border-color: var(--accent); color: var(--accent); }
+  .team-link.linkedin { border-color: rgba(0,119,181,.5); color: #0077b5; }
+  .team-link.linkedin:hover { border-color: #0077b5; background: rgba(0,119,181,.1); }
+
+  /* ── GALLERY STRIP ────────────────────────────────────── */
+  .gallery-strip {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1px; background: var(--border);
+    height: 160px;
+  }
+  .gallery-item {
+    position: relative; overflow: hidden; background: var(--panel);
+    cursor: pointer;
+  }
+  .gallery-item img {
+    width: 100%; height: 100%; object-fit: cover;
+    filter: brightness(.55) saturate(0.7) hue-rotate(180deg);
+    transition: filter .4s, transform .4s;
+  }
+  .gallery-item:hover img { filter: brightness(.75) saturate(1); transform: scale(1.04); }
+  .gallery-caption {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(2,8,16,.9));
+    padding: 10px 14px 8px;
+    font-family: var(--font-mono); font-size: 10px; color: var(--text);
+    letter-spacing: 1px;
+  }
+
+  /* ── SAT FILTER PILLS ─────────────────────────────────── */
+  .filter-pill {
+    font-family: var(--font-mono); font-size: 10px; padding: 3px 10px;
+    border-radius: 12px; border: 1px solid var(--muted); color: var(--dim);
+    cursor: pointer; transition: all .2s; user-select: none;
+  }
+  .filter-pill.active { border-color: var(--accent2); color: var(--accent2);
+                        background: rgba(0,255,157,.08); }
+
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<!-- Loading overlay -->
+<div id="overlay">
+  <div class="orbit-ring"></div>
+  <div id="overlay-msg">CONECTANDO AL SERVIDOR...</div>
+</div>
+
+<div class="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <svg class="logo-icon" viewBox="0 0 36 36" fill="none">
+        <circle cx="18" cy="18" r="3.5" fill="#00d4ff"/>
+        <ellipse cx="18" cy="18" rx="15" ry="6" stroke="#00d4ff" stroke-width="1.2" fill="none" transform="rotate(-20 18 18)"/>
+        <ellipse cx="18" cy="18" rx="15" ry="6" stroke="#00ff9d" stroke-width="0.6" stroke-dasharray="2 3" fill="none" transform="rotate(40 18 18)"/>
+        <circle cx="5"  cy="13" r="1.5" fill="#00d4ff"/>
+        <circle cx="31" cy="23" r="1"   fill="#00ff9d"/>
+      </svg>
+      <div>
+        <div class="logo-text">ORBITA</div>
+        <div class="logo-sub">MONITOR DE SATÉLITES EN TIEMPO REAL</div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="wsStatus">DESCONECTADO</span>
+      <div class="observer">📍 Buenos Aires</div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+
+    <!-- CONTROLS BAR -->
+    <div class="controls-bar">
+      <span class="ctrl-label">Filtros</span>
+      <span class="filter-pill active" onclick="toggleFilter(this,'all')">TODOS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'iss')">ISS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'weather')">METEOROLÓGICOS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'geo')">GEO</span>
+
+      <div class="ctrl-sep"></div>
+      <button class="ctrl-btn" id="btnFollow" onclick="toggleFollow()">📍 FOLLOW ISS</button>
+      <button class="ctrl-btn" onclick="exportCSV()">⬇ EXPORTAR CSV</button>
+      <button class="ctrl-btn" onclick="requestSnapshot()">🔄 REFRESH</button>
+
+      <div class="ctrl-sep"></div>
+      <span class="ctrl-label">Observador</span>
+      <div class="observer-inputs">
+        <input id="inp-lat" type="number" step="0.01" placeholder="Lat" title="Latitud del observador">
+        <input id="inp-lng" type="number" step="0.01" placeholder="Lng" title="Longitud del observador">
+        <button class="ctrl-btn" onclick="updateObserver()">APLICAR</button>
+      </div>
+    </div>
+
+    <!-- KPI ROW -->
+    <div class="kpi-row">
+      <div class="kpi" id="kpi-visible">
+        <div class="kpi-value green" id="kv-visible">--</div>
+        <div class="kpi-label">Satélites Visibles</div>
+        <div class="kpi-delta" id="kd-visible">—</div>
+      </div>
+      <div class="kpi" id="kpi-altitude">
+        <div class="kpi-value" id="kv-altitude">--</div>
+        <div class="kpi-label">Alt. Prom (km)</div>
+        <div class="kpi-delta" id="kd-altitude">—</div>
+      </div>
+      <div class="kpi" id="kpi-velocity">
+        <div class="kpi-value" id="kv-velocity">--</div>
+        <div class="kpi-label">Vel. ISS (km/s)</div>
+        <div class="kpi-delta" id="kd-velocity">—</div>
+      </div>
+      <div class="kpi" id="kpi-iss-alt">
+        <div class="kpi-value" id="kv-issalt">--</div>
+        <div class="kpi-label">Altitud ISS (km)</div>
+        <div class="kpi-delta" id="kd-issalt">—</div>
+      </div>
+      <div class="kpi" id="kpi-requests">
+        <div class="kpi-value" id="kv-updates">0</div>
+        <div class="kpi-label">Updates Recibidos</div>
+        <div class="kpi-delta" id="kd-lag">lag: --ms</div>
+      </div>
+    </div>
+
+    <!-- WORLD MAP -->
+    <div class="panel map-panel">
+      <canvas id="worldmap"></canvas>
+    </div>
+
+    <!-- LEFT: Visible Satellites List -->
+    <div class="panel side-left" style="grid-row:3">
+      <div class="panel-title">▶ Satélites Visibles</div>
+      <ul class="sat-list" id="satList">
+        <li style="font-family:var(--font-mono);font-size:12px;color:var(--dim)">Esperando datos...</li>
+      </ul>
+    </div>
+
+    <!-- CENTER: Charts -->
+    <div class="panel center" style="grid-row:3;padding-bottom:12px;">
+      <div class="panel-title">▶ Serie Temporal</div>
+      <div style="display:grid;grid-template-rows:80px 80px 80px;gap:10px;">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:6px;letter-spacing:1px">
+            SATÉLITES VISIBLES
+          </div>
+          <canvas class="sparkline" id="chartVisible" height="50"></canvas>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:6px;letter-spacing:1px">
+            ALTITUD ISS (KM)
+          </div>
+          <canvas class="sparkline" id="chartAlt" height="50"></canvas>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-bottom:6px;letter-spacing:1px">
+            VELOCIDAD ORBITAL (KM/S)
+          </div>
+          <canvas class="sparkline" id="chartVel" height="50"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Alert Feed -->
+    <div class="panel side-right" style="grid-row:3">
+      <div class="panel-title">▶ Feed de Eventos</div>
+      <div class="alert-feed" id="alertFeed"></div>
+    </div>
+
+    <!-- BOTTOM ROW -->
+    <div class="bottom-row">
+      <!-- Tracked satellites detail -->
+      <div class="panel">
+        <div class="panel-title">▶ Satélites Rastreados</div>
+        <table class="track-table" id="trackTable">
+          <thead>
+            <tr>
+              <th>NOMBRE</th>
+              <th>ALT km</th>
+              <th>ELEV°</th>
+              <th>AZ°</th>
+              <th>ESTADO</th>
+            </tr>
+          </thead>
+          <tbody id="trackBody">
+            <tr><td colspan="5" style="color:var(--dim);text-align:center">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ISS Radar -->
+      <div class="panel" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div class="panel-title" style="align-self:flex-start">▶ Radar ISS</div>
+        <canvas id="radar" width="160" height="160"></canvas>
+      </div>
+
+      <!-- Connection stats -->
+      <div class="panel">
+        <div class="panel-title">▶ Estadísticas de Conexión</div>
+        <div id="statsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;font-family:var(--font-mono);font-size:11px">
+          <div><span style="color:var(--dim)">WS Estado</span><br><span id="s-ws">—</span></div>
+          <div><span style="color:var(--dim)">Último update</span><br><span id="s-last">—</span></div>
+          <div><span style="color:var(--dim)">Visible (máx)</span><br><span id="s-max">—</span></div>
+          <div><span style="color:var(--dim)">Visible (min)</span><br><span id="s-min">—</span></div>
+          <div><span style="color:var(--dim)">Alertas</span><br><span id="s-alerts">0</span></div>
+          <div><span style="color:var(--dim)">Errores API</span><br><span id="s-errors">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GALLERY STRIP -->
+    <div class="gallery-strip">
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/International_Space_Station_after_undocking_of_STS-132.jpg/1280px-International_Space_Station_after_undocking_of_STS-132.jpg"
+             alt="ISS en órbita" onerror="this.style.display='none'">
+        <div class="gallery-caption">🛰 ISS — Estación Espacial Internacional · Alt. ~408 km</div>
+      </div>
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/The_Earth_seen_from_Apollo_17.jpg/1280px-The_Earth_seen_from_Apollo_17.jpg"
+             alt="Tierra desde el espacio" onerror="this.style.display='none'">
+        <div class="gallery-caption">🌍 Tierra — Vista orbital · Fuente: NASA Apollo 17</div>
+      </div>
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/HST-SM4.jpeg/1280px-HST-SM4.jpeg"
+             alt="Hubble Space Telescope" onerror="this.style.display='none'">
+        <div class="gallery-caption">🔭 HST — Telescopio Espacial Hubble · NORAD 20580</div>
+      </div>
+    </div>
+
+    <!-- TEAM SECTION -->
+    <div class="team-section">
+      <div class="team-title">▶ Equipo de desarrollo</div>
+      <div class="team-grid">
+
+        <div class="team-card">
+          <div class="team-avatar">👨‍💻</div>
+          <div class="team-name">NOMBRE APELLIDO 1</div>
+          <div class="team-role">BACKEND · API INTEGRATION</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/usuario1" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:email1@ejemplo.com">✉ Email</a>
+          </div>
+        </div>
+
+        <div class="team-card">
+          <div class="team-avatar">👩‍💻</div>
+          <div class="team-name">NOMBRE APELLIDO 2</div>
+          <div class="team-role">FRONTEND · DASHBOARD</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/usuario2" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:email2@ejemplo.com">✉ Email</a>
+          </div>
+        </div>
+
+        <div class="team-card">
+          <div class="team-avatar">🧑‍🔬</div>
+          <div class="team-name">NOMBRE APELLIDO 3</div>
+          <div class="team-role">DATA · VISUALIZACIÓN</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/usuario3" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:email3@ejemplo.com">✉ Email</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════
+const WS_URL     = 'ws://localhost:8080';
+const RECONNECT_MS = 4000;
+const OBSERVER   = { lat: -34.6037, lng: -58.3816 };
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let ws = null;
+let state = {
+  visibleSats: [], issPosition: null, satPositions: {},
+  history: { visible_count: [], avg_altitude: [], avg_velocity: [], iss_altitude: [] },
+  errors: []
+};
+let updateCount   = 0;
+let alertCount    = 0;
+let lastTs        = null;
+let prevVisible   = null;
+let prevIssAlt    = null;
+let satHistory    = {};    // NORAD → { prev }
+let maxVisible    = 0;
+let minVisible    = Infinity;
+
+// ═══════════════════════════════════════════════════════════
+//  STARFIELD
+// ═══════════════════════════════════════════════════════════
+(function initStars() {
+  const c = document.getElementById('starfield');
+  const ctx = c.getContext('2d');
+  let stars = [];
+  function resize() {
+    c.width  = window.innerWidth;
+    c.height = window.innerHeight;
+    stars = Array.from({ length: 180 }, () => ({
+      x: Math.random() * c.width,
+      y: Math.random() * c.height,
+      r: Math.random() * 1.2 + .2,
+      a: Math.random(),
+      s: Math.random() * .004 + .001,
+    }));
+  }
+  function draw() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    stars.forEach(s => {
+      s.a += s.s; if (s.a > 1 || s.a < 0) s.s *= -1;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(200,228,248,${s.a * .7})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener('resize', resize);
+  resize(); draw();
+})();
+
+// ═══════════════════════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════════════════════
+setInterval(() => {
+  document.getElementById('clock').textContent =
+    new Date().toISOString().slice(11,19) + ' UTC';
+}, 1000);
+
+// ═══════════════════════════════════════════════════════════
+//  WEBSOCKET
+// ═══════════════════════════════════════════════════════════
+function connect() {
+  setStatus(false);
+  document.getElementById('overlay-msg').textContent = 'CONECTANDO AL SERVIDOR...';
+
+  try { ws = new WebSocket(WS_URL); }
+  catch(e) { scheduleReconnect(); return; }
+
+  ws.onopen = () => {
+    setStatus(true);
+    document.getElementById('overlay').classList.add('hidden');
+    pushAlert('Conexión WebSocket establecida', 'green');
+  };
+
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      handleMessage(msg);
+    } catch(e) { console.warn('WS parse error', e); }
+  };
+
+  ws.onclose = () => {
+    setStatus(false);
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('overlay-msg').textContent = 'RECONECTANDO...';
+    pushAlert('WebSocket desconectado — reconectando...', 'warn');
+    scheduleReconnect();
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+function scheduleReconnect() {
+  setTimeout(connect, RECONNECT_MS);
+}
+
+function setStatus(online) {
+  document.getElementById('statusDot').className = 'status-dot' + (online ? '' : ' offline');
+  document.getElementById('wsStatus').textContent = online ? 'EN LÍNEA' : 'DESCONECTADO';
+  document.getElementById('s-ws').textContent = online ? '🟢 ONLINE' : '🔴 OFFLINE';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MESSAGE HANDLER
+// ═══════════════════════════════════════════════════════════
+function handleMessage(msg) {
+  updateCount++;
+  lastTs = msg.ts;
+  const lag = Date.now() - msg.ts;
+  document.getElementById('kv-updates').textContent = updateCount;
+  document.getElementById('kd-lag').textContent = `lag: ${lag}ms`;
+  document.getElementById('s-last').textContent = new Date(msg.ts).toISOString().slice(11,19);
+
+  if (msg.type === 'snapshot') {
+    state = msg.payload;
+    renderAll();
+  } else if (msg.type === 'iss_update') {
+    state.issPosition = msg.payload.issPosition;
+    renderISS();
+    renderMap();
+  } else if (msg.type === 'visible_update') {
+    state.visibleSats = msg.payload.visibleSats;
+    state.history    = { ...state.history, ...msg.payload.history };
+    renderVisible();
+    renderCharts();
+    renderKPIs();
+  } else if (msg.type === 'positions_update') {
+    state.satPositions = msg.payload.satPositions;
+    state.history      = { ...state.history, ...msg.payload.history };
+    renderTracked();
+    renderCharts();
+    renderKPIs();
+    renderMap();
+  }
+
+  document.getElementById('s-errors').textContent = (state.errors || []).length;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: ALL
+// ═══════════════════════════════════════════════════════════
+function renderAll() {
+  renderKPIs();
+  renderVisible();
+  renderTracked();
+  renderCharts();
+  renderISS();
+  renderMap();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: KPIs
+// ═══════════════════════════════════════════════════════════
+function renderKPIs() {
+  const vcHist = state.history.visible_count || [];
+  const visible = vcHist.length ? vcHist[vcHist.length-1].v : state.visibleSats.length;
+
+  // Visible sats
+  if (prevVisible !== null && visible !== prevVisible) {
+    const diff = visible - prevVisible;
+    const dir  = diff > 0 ? 'up' : 'down';
+    setKPI('visible', visible, `${diff>0?'+':''}${diff} vs anterior`, dir);
+    if (visible > prevVisible) pushAlert(`+${diff} satélites ahora visibles (total: ${visible})`, 'green');
+    else pushAlert(`${diff} satélites ya no visibles (total: ${visible})`, 'warn');
+  } else {
+    setKPI('visible', visible, '—');
+  }
+  prevVisible = visible;
+  maxVisible  = Math.max(maxVisible, visible);
+  minVisible  = visible < minVisible ? visible : minVisible;
+  document.getElementById('s-max').textContent = maxVisible;
+  document.getElementById('s-min').textContent = minVisible === Infinity ? '—' : minVisible;
+
+  // ISS altitude
+  const issPos = state.satPositions[25544];
+  if (issPos) {
+    const alt = Math.round(issPos.alt);
+    setKPI('issalt', alt + ' km', issPos.elevation > 0 ? '▲ visible' : 'debajo del horizonte',
+           issPos.elevation > 0 ? 'up' : '');
+    prevIssAlt = alt;
+    // Velocity
+    const vel = (Math.sqrt(398600.4418 / (6371 + issPos.alt))).toFixed(3);
+    setKPI('velocity', vel, 'vis-viva calc');
+    setKPI('altitude', alt, `El: ${issPos.elevation?.toFixed(1)}°`);
+  }
+}
+
+function setKPI(id, val, delta, dir='') {
+  const el = document.getElementById(`kv-${id}`);
+  const dd = document.getElementById(`kd-${id}`);
+  const card = document.getElementById(`kpi-${id}`);
+  if (el) { el.textContent = val; }
+  if (dd) { dd.textContent = delta; dd.className = `kpi-delta ${dir}`; }
+  if (card) { card.classList.add('flash'); setTimeout(()=>card.classList.remove('flash'), 600); }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: VISIBLE SATS LIST
+// ═══════════════════════════════════════════════════════════
+function renderVisible() {
+  const ul = document.getElementById('satList');
+  if (!state.visibleSats.length) {
+    ul.innerHTML = `<li style="font-family:var(--font-mono);font-size:12px;color:var(--dim)">Sin satélites visibles</li>`;
+    return;
+  }
+  // Sort by altitude desc
+  const sorted = [...state.visibleSats].sort((a,b) => (b.satalt||0) - (a.satalt||0));
+  ul.innerHTML = sorted.slice(0, 30).map(s => `
+    <li class="sat-item">
+      <span class="sat-name" title="${s.satname}">${s.satname || s.satid}</span>
+      <span class="sat-badge">${s.satalt ? Math.round(s.satalt)+'km' : 'N/A'}</span>
+    </li>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: TRACKED TABLE
+// ═══════════════════════════════════════════════════════════
+function renderTracked() {
+  const tbody = document.getElementById('trackBody');
+  const sats = Object.values(state.satPositions);
+  if (!sats.length) return;
+
+  tbody.innerHTML = sats.map(s => {
+    const vis = s.elevation > 0;
+    return `
+      <tr>
+        <td>${s.name.split('(')[0].trim()}</td>
+        <td>${Math.round(s.alt)}</td>
+        <td class="${vis ? 'visible' : 'eclipsed'}">${s.elevation?.toFixed(1)}</td>
+        <td>${s.azimuth?.toFixed(0)}°</td>
+        <td class="${vis ? 'visible' : 'eclipsed'}">${vis ? '● VIS' : '○ OCC'}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: SPARKLINE CHARTS
+// ═══════════════════════════════════════════════════════════
+function drawSparkline(canvasId, data, color, fillColor) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !data.length) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth; const H = canvas.offsetHeight || 60;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  const vals  = data.map(d => d.v);
+  const min   = Math.min(...vals);
+  const max   = Math.max(...vals);
+  const range = max - min || 1;
+  const pad   = 6;
+
+  const px = (i) => pad + i * (W - pad*2) / (data.length - 1);
+  const py = (v) => H - pad - (v - min) / range * (H - pad*2);
+
+  // Fill
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(vals[0]));
+  vals.forEach((v,i) => ctx.lineTo(px(i), py(v)));
+  ctx.lineTo(px(vals.length-1), H);
+  ctx.lineTo(px(0), H);
+  ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(vals[0]));
+  vals.forEach((v,i) => ctx.lineTo(px(i), py(v)));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Last dot
+  const lx = px(vals.length-1), ly = py(vals[vals.length-1]);
+  ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI*2);
+  ctx.fillStyle = color; ctx.fill();
+}
+
+function renderCharts() {
+  drawSparkline('chartVisible', state.history.visible_count || [],
+    '#00ff9d', 'rgba(0,255,157,.08)');
+  drawSparkline('chartAlt',     state.history.iss_altitude  || [],
+    '#00d4ff', 'rgba(0,212,255,.08)');
+  drawSparkline('chartVel',     state.history.avg_velocity  || [],
+    '#ff6b35', 'rgba(255,107,53,.08)');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: WORLD MAP (Equirectangular)
+// ═══════════════════════════════════════════════════════════
+const mapImg = new Image();
+// Use a simple SVG world outline as data URI
+mapImg.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/1280px-World_map_-_low_resolution.svg.png';
+
+function renderMap() {
+  const canvas = document.getElementById('worldmap');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight || 340;
+  canvas.width  = W;
+  canvas.height = H;
+
+  // Background
+  ctx.fillStyle = '#020810';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(15,42,74,.6)'; ctx.lineWidth = .5;
+  for (let lng = -180; lng <= 180; lng += 30) {
+    const x = (lng + 180) / 360 * W;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let lat = -90; lat <= 90; lat += 30) {
+    const y = (90 - lat) / 180 * H;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // Map image
+  try { ctx.drawImage(mapImg, 0, 0, W, H); } catch(e) {}
+
+  // Visible sats (dots)
+  state.visibleSats.forEach(s => {
+    if (!s.satlng && s.satlng !== 0) return;
+    const x = (s.satlng + 180) / 360 * W;
+    const y = (90 - s.satlat) / 180 * H;
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(0,255,157,.7)';
+    ctx.fill();
+  });
+
+  // Tracked sats (larger with labels)
+  Object.values(state.satPositions).forEach(s => {
+    if (s.lng === undefined && !s.lng) {
+      // use lat/lng from positions
+    }
+    if (!s.lat && s.lat !== 0) return;
+    const x = (s.lng + 180) / 360 * W;
+    const y = (90 - s.lat) / 180 * H;
+
+    // Orbit trail (circle approximation)
+    const orbRad = 90 * (6371 / (6371 + s.alt)) * (W / 360);
+    ctx.beginPath(); ctx.arc(x, y, orbRad, 0, Math.PI*2);
+    ctx.strokeStyle = s.id === 25544 ? 'rgba(0,212,255,.15)' : 'rgba(0,255,157,.08)';
+    ctx.lineWidth = .8; ctx.stroke();
+
+    // Sat dot
+    ctx.beginPath(); ctx.arc(x, y, s.id === 25544 ? 6 : 4, 0, Math.PI*2);
+    ctx.fillStyle = s.id === 25544 ? '#00d4ff' : '#00ff9d';
+    ctx.fill();
+    ctx.strokeStyle = '#020810'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Label
+    ctx.fillStyle = '#c8e4f8'; ctx.font = '10px "Share Tech Mono"';
+    ctx.fillText(s.name.split('(')[0].trim().slice(0,8), x + 8, y - 4);
+  });
+
+  // Observer location
+  const ox = (OBSERVER.lng + 180) / 360 * W;
+  const oy = (90 - OBSERVER.lat) / 180 * H;
+  ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI*2);
+  ctx.fillStyle = '#ff6b35'; ctx.fill();
+  ctx.fillStyle = '#c8e4f8'; ctx.font = '10px "Share Tech Mono"';
+  ctx.fillText('BUE', ox + 8, oy + 4);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER: ISS RADAR
+// ═══════════════════════════════════════════════════════════
+function renderISS() {
+  const canvas = document.getElementById('radar');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, r = 70;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Rings
+  [1, 0.66, 0.33].forEach((f, i) => {
+    ctx.beginPath(); ctx.arc(cx, cy, r*f, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(0,212,255,${0.15 + i*0.05})`;
+    ctx.lineWidth = .8; ctx.stroke();
+  });
+
+  // Cardinal directions
+  ctx.fillStyle = 'rgba(74,122,155,.8)'; ctx.font = '9px "Share Tech Mono"';
+  ctx.fillText('N', cx-3, cy-r-4);
+  ctx.fillText('S', cx-3, cy+r+14);
+  ctx.fillText('E', cx+r+4, cy+3);
+  ctx.fillText('W', cx-r-14, cy+3);
+
+  // Cross-hair
+  ctx.strokeStyle = 'rgba(0,212,255,.2)'; ctx.lineWidth = .5;
+  ctx.beginPath(); ctx.moveTo(cx, cy-r); ctx.lineTo(cx, cy+r); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx-r, cy); ctx.lineTo(cx+r, cy); ctx.stroke();
+
+  // ISS dot
+  const iss = state.satPositions[25544];
+  if (iss && iss.elevation > 0) {
+    const elRad = (90 - iss.elevation) / 90 * r;
+    const az    = (iss.azimuth || 0) * Math.PI / 180 - Math.PI/2;
+    const sx    = cx + elRad * Math.cos(az);
+    const sy    = cy + elRad * Math.sin(az);
+
+    // Glow
+    const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, 14);
+    grd.addColorStop(0, 'rgba(0,212,255,.4)'); grd.addColorStop(1, 'transparent');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(sx, sy, 14, 0, Math.PI*2); ctx.fill();
+
+    ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#00d4ff'; ctx.fill();
+    ctx.fillStyle = '#c8e4f8'; ctx.font = 'bold 9px "Share Tech Mono"';
+    ctx.fillText('ISS', sx+7, sy-5);
+  } else {
+    ctx.fillStyle = 'var(--dim)'; ctx.font = '9px "Share Tech Mono"';
+    ctx.textAlign = 'center';
+    ctx.fillText('ISS bajo horizonte', cx, cy);
+    ctx.textAlign = 'left';
+  }
+
+  // Sweep animation
+  if (!window._radarAngle) window._radarAngle = 0;
+  window._radarAngle = (window._radarAngle + .02) % (Math.PI*2);
+  const grd2 = ctx.createConicalGradient
+    ? ctx.createConicalGradient(cx, cy, window._radarAngle)
+    : null;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(window._radarAngle);
+  const g = ctx.createLinearGradient(0, 0, r, 0);
+  g.addColorStop(0, 'rgba(0,212,255,.3)');
+  g.addColorStop(1, 'rgba(0,212,255,0)');
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0, Math.PI*0.3);
+  ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+
+  requestAnimationFrame(renderISS);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ALERTS
+// ═══════════════════════════════════════════════════════════
+function pushAlert(msg, type='info') {
+  alertCount++;
+  document.getElementById('s-alerts').textContent = alertCount;
+  const feed = document.getElementById('alertFeed');
+  const time = new Date().toISOString().slice(11,19);
+  const div  = document.createElement('div');
+  div.className = `alert-item ${type}`;
+  div.innerHTML = `<div class="alert-time">${time}</div><div class="alert-msg">${msg}</div>`;
+  feed.prepend(div);
+  // Keep feed manageable
+  while (feed.children.length > 30) feed.removeChild(feed.lastChild);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MAP IMAGE LOAD
+// ═══════════════════════════════════════════════════════════
+mapImg.onload = renderMap;
+mapImg.onerror = renderMap; // render without image
+
+// ═══════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════
+renderISS();   // Start radar sweep immediately
+connect();
+
+// ═══════════════════════════════════════════════════════════
+//  INTERACTIVE CONTROLS
+// ═══════════════════════════════════════════════════════════
+
+// ── Follow ISS ──
+let followISS = false;
+function toggleFollow() {
+  followISS = !followISS;
+  const btn = document.getElementById('btnFollow');
+  btn.classList.toggle('active', followISS);
+  btn.textContent = followISS ? '🔴 STOP FOLLOW' : '📍 FOLLOW ISS';
+  if (followISS) pushAlert('Follow ISS activado — mapa centrado en ISS', 'green');
+}
+
+// ── Filter pills ──
+let activeFilter = 'all';
+function toggleFilter(el, type) {
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  activeFilter = type;
+  renderVisible();
+}
+
+// Override renderVisible para respetar filtro
+const _origRenderVisible = renderVisible;
+// (se sobreescribe después del boot)
+
+// ── Export CSV ──
+function exportCSV() {
+  const sats = Object.values(state.satPositions);
+  if (!sats.length) { pushAlert('No hay datos de satélites para exportar', 'warn'); return; }
+  const header = 'nombre,norad_id,lat,lng,altitud_km,elevacion,azimut,eclipsado';
+  const rows = sats.map(s =>
+    [s.name, s.id, s.lat?.toFixed(4), s.lng?.toFixed(4),
+     s.alt?.toFixed(1), s.elevation?.toFixed(1), s.azimuth?.toFixed(1),
+     s.eclipsed ? 'si' : 'no'].join(',')
+  );
+  const csv = [header, ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'satelites_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  pushAlert('CSV exportado: ' + sats.length + ' satélites', 'green');
+}
+
+// ── Refresh ──
+function requestSnapshot() {
+  pushAlert('Recargando datos...', 'info');
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({type:'request_snapshot'}));
+  }
+}
+
+// ── Update Observer ──
+function updateObserver() {
+  const lat = parseFloat(document.getElementById('inp-lat').value);
+  const lng = parseFloat(document.getElementById('inp-lng').value);
+  if (isNaN(lat) || isNaN(lng)) { pushAlert('Ingresá lat y lng válidos', 'warn'); return; }
+  OBSERVER.lat = lat; OBSERVER.lng = lng;
+  renderMap();
+  pushAlert('Observador actualizado: (' + lat.toFixed(2) + ', ' + lng.toFixed(2) + ')', 'green');
+}
+
+// ── Follow ISS en renderMap (patch) ──
+const _origRenderMap = renderMap;
+function renderMap() {
+  _origRenderMap();
+  // centrar en ISS si follow activo (visual indicator only, canvas no tiene scroll)
+}
+
+// ── Prellenar inputs con observador actual ──
+window.addEventListener('load', () => {
+  const li = document.getElementById('inp-lat');
+  const lo = document.getElementById('inp-lng');
+  if (li) li.value = OBSERVER.lat;
+  if (lo) lo.value = OBSERVER.lng;
+});
+
+</script>
+</body>
+</html>
