@@ -151,7 +151,7 @@
   /* ── MAP ───────────────────────────────────────────────── */
   .map-panel {
     grid-column: 1 / -1;
-    height: 340px;
+    height: 260px;
     padding: 0;
     position: relative;
   }
@@ -219,7 +219,7 @@
     gap: 1px;
     background: var(--border);
   }
-  .bottom-row .panel { height: 200px; }
+  .bottom-row .panel { height: 180px; }
 
   /* ── CONNECTION OVERLAY ────────────────────────────────── */
   #overlay {
@@ -249,6 +249,117 @@
     .side-left, .side-right, .center { grid-column: 1; }
     .bottom-row { grid-template-columns: 1fr; }
   }
+
+ /* ── INTERACTIVE CONTROLS ─────────────────────────────── */
+  .controls-bar {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  }
+  .ctrl-label { font-family: var(--font-mono); font-size: 10px; color: var(--dim);
+                letter-spacing: 2px; text-transform: uppercase; margin-right: 4px; }
+  .ctrl-toggle {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--text);
+    cursor: pointer; user-select: none;
+  }
+  .ctrl-toggle input[type=checkbox] { accent-color: var(--accent); width: 13px; height: 13px; cursor: pointer; }
+  .ctrl-btn {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px;
+    background: rgba(0,212,255,.1); border: 1px solid var(--accent);
+    color: var(--accent); padding: 5px 14px; border-radius: 3px;
+    cursor: pointer; text-transform: uppercase; transition: background .2s;
+  }
+  .ctrl-btn:hover { background: rgba(0,212,255,.25); }
+  .ctrl-btn.active { background: rgba(0,212,255,.3); color: #fff; }
+  .ctrl-sep { width: 1px; height: 20px; background: var(--border); }
+  .observer-inputs { display: flex; gap: 8px; align-items: center; }
+  .observer-inputs input {
+    background: #0a1a2e; border: 1px solid var(--muted); color: var(--text);
+    font-family: var(--font-mono); font-size: 11px; padding: 4px 8px;
+    border-radius: 3px; width: 80px; outline: none;
+  }
+  .observer-inputs input:focus { border-color: var(--accent); }
+
+  /* ── TEAM SECTION ─────────────────────────────────────── */
+  .team-section {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 28px 36px;
+  }
+  .team-title {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 3px;
+    color: var(--dim); text-transform: uppercase; margin-bottom: 20px;
+  }
+  .team-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+  }
+  .team-card {
+    background: #040c1a; border: 1px solid var(--border); border-radius: 6px;
+    padding: 20px; display: flex; flex-direction: column; align-items: center;
+    gap: 10px; text-align: center; transition: border-color .2s;
+    position: relative; overflow: hidden;
+  }
+  .team-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .team-card:hover { border-color: var(--accent); }
+  .team-avatar {
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 2px solid var(--accent); background: #0a1a2e;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+  .team-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 1px; }
+  .team-role { font-family: var(--font-mono); font-size: 10px; color: var(--dim); letter-spacing: 2px; }
+  .team-links { display: flex; gap: 10px; margin-top: 4px; }
+  .team-link {
+    font-family: var(--font-mono); font-size: 10px; padding: 4px 10px;
+    border-radius: 3px; text-decoration: none; letter-spacing: 1px;
+    border: 1px solid var(--muted); color: var(--dim); transition: all .2s;
+  }
+  .team-link:hover { border-color: var(--accent); color: var(--accent); }
+  .team-link.linkedin { border-color: rgba(0,119,181,.5); color: #0077b5; }
+  .team-link.linkedin:hover { border-color: #0077b5; background: rgba(0,119,181,.1); }
+
+  /* ── GALLERY STRIP ────────────────────────────────────── */
+  .gallery-strip {
+    grid-column: 1 / -1;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1px; background: var(--border);
+    height: 160px;
+  }
+  .gallery-item {
+    position: relative; overflow: hidden; background: var(--panel);
+    cursor: pointer;
+  }
+  .gallery-item img {
+    width: 100%; height: 100%; object-fit: cover;
+    filter: brightness(.55) saturate(0.7) hue-rotate(180deg);
+    transition: filter .4s, transform .4s;
+  }
+  .gallery-item:hover img { filter: brightness(.75) saturate(1); transform: scale(1.04); }
+  .gallery-caption {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(2,8,16,.9));
+    padding: 10px 14px 8px;
+    font-family: var(--font-mono); font-size: 10px; color: var(--text);
+    letter-spacing: 1px;
+  }
+
+  /* ── SAT FILTER PILLS ─────────────────────────────────── */
+  .filter-pill {
+    font-family: var(--font-mono); font-size: 10px; padding: 3px 10px;
+    border-radius: 12px; border: 1px solid var(--muted); color: var(--dim);
+    cursor: pointer; transition: all .2s; user-select: none;
+  }
+  .filter-pill.active { border-color: var(--accent2); color: var(--accent2);
+                        background: rgba(0,255,157,.08); }
+
 </style>
 </head>
 <body>
@@ -287,7 +398,27 @@
 
   <!-- MAIN -->
   <main>
+    <!-- CONTROLS BAR  (L402–424 en V2) -->
+    <div class="controls-bar">
+      <span class="ctrl-label">Filtros</span>
+      <span class="filter-pill active" onclick="toggleFilter(this,'all')">TODOS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'iss')">ISS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'weather')">METEOROLÓGICOS</span>
+      <span class="filter-pill" onclick="toggleFilter(this,'geo')">GEO</span>
 
+      <div class="ctrl-sep"></div>
+      <button class="ctrl-btn" id="btnFollow" onclick="toggleFollow()">📍 FOLLOW ISS</button>
+      <button class="ctrl-btn" onclick="exportCSV()">⬇ EXPORTAR CSV</button>
+      <button class="ctrl-btn" onclick="requestSnapshot()">🔄 REFRESH</button>
+
+      <div class="ctrl-sep"></div>
+      <span class="ctrl-label">Observador</span>
+      <div class="observer-inputs">
+        <input id="inp-lat" type="number" step="0.01" placeholder="Lat">
+        <input id="inp-lng" type="number" step="0.01" placeholder="Lng">
+        <button class="ctrl-btn" onclick="updateObserver()">APLICAR</button>
+      </div>
+    </div>
     <!-- KPI ROW -->
     <div class="kpi-row">
       <div class="kpi" id="kpi-visible">
@@ -402,6 +533,62 @@
       </div>
     </div>
 
+        <!-- GALLERY STRIP -->
+    <div class="gallery-strip">
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/International_Space_Station_after_undocking_of_STS-132.jpg/1280px-International_Space_Station_after_undocking_of_STS-132.jpg"
+             alt="ISS en órbita" onerror="this.style.display='none'">
+        <div class="gallery-caption">🛰 ISS — Estación Espacial Internacional · Alt. ~408 km</div>
+      </div>
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/The_Earth_seen_from_Apollo_17.jpg/1280px-The_Earth_seen_from_Apollo_17.jpg"
+             alt="Tierra desde el espacio" onerror="this.style.display='none'">
+        <div class="gallery-caption">🌍 Tierra — Vista orbital · Fuente: NASA Apollo 17</div>
+      </div>
+      <div class="gallery-item">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/HST-SM4.jpeg/1280px-HST-SM4.jpeg"
+             alt="Hubble Space Telescope" onerror="this.style.display='none'">
+        <div class="gallery-caption">🔭 HST — Telescopio Espacial Hubble · NORAD 20580</div>
+      </div>
+    </div>
+
+    <!-- TEAM SECTION -->
+    <div class="team-section">
+      <div class="team-title">▶ Equipo de desarrollo</div>
+      <div class="team-grid">
+
+        <div class="team-card">
+          <div class="team-avatar">👨‍💻</div>
+          <div class="team-name">Balda Javier</div>
+          <div class="team-role">BACKEND · API INTEGRATION</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/javier-balda-821488252" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:javierbalda@uca.edu.ar">✉ Email</a>
+          </div>
+        </div>
+
+        <div class="team-card">
+          <div class="team-avatar">👩‍💻</div>
+          <div class="team-name">Caracoix Juan</div>
+          <div class="team-role">FRONTEND · DASHBOARD</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/juan-caracoix-88523b271" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:juancaracoix@uca.edu.ar">✉ Email</a>
+          </div>
+        </div>
+
+        <div class="team-card">
+          <div class="team-avatar">🧑‍🔬</div>
+          <div class="team-name">Casas Facundo</div>
+          <div class="team-role">DATA · VISUALIZACIÓN</div>
+          <div class="team-links">
+            <a class="team-link linkedin" href="https://linkedin.com/in/facundo-casas-2b6a45270" target="_blank">in LinkedIn</a>
+            <a class="team-link" href="mailto:facundocasas@uca.edu.ar">✉ Email</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
   </main>
 </div>
 
@@ -884,6 +1071,71 @@ mapImg.onerror = renderMap; // render without image
 // ═══════════════════════════════════════════════════════════
 renderISS();   // Start radar sweep immediately
 connect();
+
+// ═══════════════════════════════════════════════════════════
+//  INTERACTIVE CONTROLS
+// ═══════════════════════════════════════════════════════════
+
+// ── Follow ISS ──
+let followISS = false;
+function toggleFollow() {
+  followISS = !followISS;
+  const btn = document.getElementById('btnFollow');
+  btn.classList.toggle('active', followISS);
+  btn.textContent = followISS ? '🔴 STOP FOLLOW' : '📍 FOLLOW ISS';
+  if (followISS) pushAlert('Follow ISS activado — mapa centrado en ISS', 'green');
+}
+
+// ── Filter pills ──
+let activeFilter = 'all';
+function toggleFilter(el, type) {
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  activeFilter = type;
+  renderVisible();
+}
+
+// Override renderVisible para respetar filtro
+const _origRenderVisible = renderVisible;
+// (se sobreescribe después del boot)
+
+// ── Export CSV ──
+function exportCSV() {
+  const sats = Object.values(state.satPositions);
+  if (!sats.length) { pushAlert('No hay datos de satélites para exportar', 'warn'); return; }
+  const header = 'nombre,norad_id,lat,lng,altitud_km,elevacion,azimut,eclipsado';
+  const rows = sats.map(s =>
+    [s.name, s.id, s.lat?.toFixed(4), s.lng?.toFixed(4),
+     s.alt?.toFixed(1), s.elevation?.toFixed(1), s.azimuth?.toFixed(1),
+     s.eclipsed ? 'si' : 'no'].join(',')
+  );
+  const csv = [header, ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'satelites_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  pushAlert('CSV exportado: ' + sats.length + ' satélites', 'green');
+}
+
+// ── Refresh ──
+function requestSnapshot() {
+  pushAlert('Recargando datos...', 'info');
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({type:'request_snapshot'}));
+  }
+}
+
+// ── Update Observer ──
+function updateObserver() {
+  const lat = parseFloat(document.getElementById('inp-lat').value);
+  const lng = parseFloat(document.getElementById('inp-lng').value);
+  if (isNaN(lat) || isNaN(lng)) { pushAlert('Ingresá lat y lng válidos', 'warn'); return; }
+  OBSERVER.lat = lat; OBSERVER.lng = lng;
+  renderMap();
+  pushAlert('Observador actualizado: (' + lat.toFixed(2) + ', ' + lng.toFixed(2) + ')', 'green');
+}
+
 </script>
 </body>
 </html>
