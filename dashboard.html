@@ -927,11 +927,11 @@ function renderMap() {
   canvas.height = H;
 
   // Background
-  ctx.fillStyle = '#020810';
+  ctx.fillStyle = '#000d1a';
   ctx.fillRect(0, 0, W, H);
 
   // Grid
-  ctx.strokeStyle = 'rgba(15,42,74,.6)'; ctx.lineWidth = .5;
+  ctx.strokeStyle = 'rgba(0,212,255,.2)';; ctx.lineWidth = .5;
   for (let lng = -180; lng <= 180; lng += 30) {
     const x = (lng + 180) / 360 * W;
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
@@ -942,7 +942,9 @@ function renderMap() {
   }
 
   // Map image
-  try { ctx.drawImage(mapImg, 0, 0, W, H); } catch(e) {}
+  ctx.filter = 'opacity(0.55) sepia(1) saturate(4) hue-rotate(185deg)';
+  ctx.drawImage(mapImg, 0, 0, W, H);
+  ctx.filter = 'none';
 
   // Visible sats (dots)
   state.visibleSats.forEach(s => {
