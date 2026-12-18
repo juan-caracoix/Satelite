@@ -18,7 +18,7 @@ npm install
 ## 🚀 Arrancar el servidor
 
 ```bash
-N2YO_API_KEY=DBNGYG-J4FN33-XM9PFG-5PHZ node server.js
+N2YO_API_KEY=XXXXXX-XXXXXX-XXXXXX-XXX node server.js
 ```
 
 ## 🌐 Ver el dashboard
